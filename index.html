@@ -53,12 +53,22 @@
 <body>
 <div id="stage">
   <img id="page" alt="" hidden>
-  <div id="empty">Страницы не найдены.<br>Положи картинки рядом с index.html или в папку <b>pages</b>.</div>
+  <div id="empty">Страницы не найдены.<br>Ппп index.html ппп <b>pages</b>.</div>
 </div>
 <div id="counter"></div>
 
 <script>
- const NAMES = Array.from({ length: 45 }, (_, i) => "For Elise_" + String(i + 1).padStart(3, "0"));
+ const NAMES = [
+  "cover", "For Elise_001", "For Elise_002", "For Elise_003", "For Elise_004", "For Elise_005",
+  "For Elise_006", "For Elise_007", "For Elise_008", "For Elise_009", "For Elise_010",
+  "For Elise_011", "For Elise_012", "For Elise_013", "For Elise_014", "For Elise_015",
+  "For Elise_016", "For Elise_017", "For Elise_018", "For Elise_019", "For Elise_020",
+  "For Elise_021", "For Elise_022", "For Elise_023", "For Elise_024", "For Elise_025",
+  "For Elise_026", "For Elise_027", "For Elise_028", "For Elise_029", "For Elise_030",
+  "For Elise_031", "For Elise_032", "For Elise_033", "For Elise_034", "For Elise_035",
+  "For Elise_036", "For Elise_037", "For Elise_038", "For Elise_039", "For Elise_040",
+  "For Elise_041", "For Elise_042", "For Elise_043", "For Elise_044", "For Elise_045"
+];
   ];
   const FOLDERS = ["pages/", "page/", ""];
   const EXTS = ["jpg", "png", "jpeg", "webp"];
