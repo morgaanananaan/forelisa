@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>любовь ит душно</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #121212;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    font-family: system-ui, sans-serif;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    overflow: hidden;
+  }
+  #page {
+    max-width: 100vw;
+    max-height: 100vh;
+    max-height: 100dvh;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+    will-change: transform;
+  }
+  #counter {
+    position: fixed;
+    left: 50%;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    color: #8a8a8a;
+    font-size: 13px;
+    pointer-events: none;
+    text-shadow: 0 0 6px #000;
+  }
+  #empty {
+    display: none;
+    color: #9a9a9a;
+    text-align: center;
+    padding: 24px;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="page" alt="" hidden>
+  <div id="empty">Страницы не найдены.<br>Положи картинки рядом с index.html или в папку <b>pages</b>.</div>
+</div>
+<div id="counter"></div>
+
+<script>
+  const NAMES = [
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
+    "17", "18", "19", "20", "21", "23", "25", "26", "27", "28.", "28", "29", "30", "31",
+    "32", "33", "34", "35", "36", "37", "38", "40", "41", "42", "qqq_044"
+  ];
+  const FOLDERS = ["pages/", "page/", ""];
+  const EXTS = ["jpg", "png", "jpeg", "webp"];
+
+  const stage = document.getElementById("stage");
+  const img = document.getElementById("page");
+  const counter = document.getElementById("counter");
+  const empty = document.getElementById("empty");
+
+  const pages = [];
+  let current = 0;
+  let finished = false;
+  let folderHint = 0;
+  let extHint = 0;
+
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  const pointers = new Map();
+  let startDistance = 0;
+  let startScale = 1;
+  let startX = 0;
+  let startY = 0;
+  let moved = false;
+  let pinched = false;
+
+  function probe(name) {
+    return new Promise(resolve => {
+      const combos = [];
+      const folders = FOLDERS.slice(folderHint).concat(FOLDERS.slice(0, folderHint));
+      const exts = EXTS.slice(extHint).concat(EXTS.slice(0, extHint));
+      folders.forEach(f => exts.forEach(e => combos.push([f, e])));
+      let attempt = 0;
+      const tryNext = () => {
+        if (attempt >= combos.length) return resolve(null);
+        const [folder, ext] = combos[attempt++];
+        const src = encodeURI(folder + name + "." + ext);
+        const probeImg = new Image();
+        probeImg.onload = () => {
+          extHint = EXTS.indexOf(ext);
+          folderHint = FOLDERS.indexOf(folder);
+          resolve(src);
+        };
+        probeImg.onerror = tryNext;
+        probeImg.src = src;
+      };
+      tryNext();
+    });
+  }
+
+  function limitOffsets() {
+    const maxX = Math.max(0, (img.clientWidth * scale - stage.clientWidth) / 2);
+    const maxY = Math.max(0, (img.clientHeight * scale - stage.clientHeight) / 2);
+    offsetX = Math.min(maxX, Math.max(-maxX, offsetX));
+    offsetY = Math.min(maxY, Math.max(-maxY, offsetY));
+  }
+
+  function applyTransform() {
+    if (scale === 1) {
+      offsetX = 0;
+      offsetY = 0;
+    } else {
+      limitOffsets();
+    }
+    img.style.transform = "translate(" + offsetX + "px, " + offsetY + "px) scale(" + scale + ")";
+  }
+
+  function zoomAt(newScale, clientX, clientY) {
+    newScale = Math.min(5, Math.max(1, newScale));
+    const pointX = clientX - stage.clientWidth / 2;
+    const pointY = clientY - stage.clientHeight / 2;
+    const ratio = newScale / scale;
+    offsetX = pointX - (pointX - offsetX) * ratio;
+    offsetY = pointY - (pointY - offsetY) * ratio;
+    scale = newScale;
+    applyTransform();
+  }
+
+  function show(i) {
+    current = Math.max(0, Math.min(i, pages.length - 1));
+    scale = 1;
+    applyTransform();
+    img.src = pages[current];
+    img.hidden = false;
+    history.replaceState(null, "", "#" + (current + 1));
+    updateCounter();
+    const ahead = pages[current + 1];
+    if (ahead) new Image().src = ahead;
+  }
+
+  function updateCounter() {
+    counter.textContent = (current + 1) + " / " + (finished ? pages.length : pages.length + "+");
+  }
+
+  function next() {
+    if (current < pages.length - 1) show(current + 1);
+  }
+
+  function prev() {
+    if (current > 0) show(current - 1);
+  }
+
+  async function init() {
+    const wanted = parseInt(location.hash.slice(1), 10) || 1;
+    let shown = false;
+    for (const name of NAMES) {
+      const src = await probe(name);
+      if (!src) continue;
+      pages.push(src);
+      if (!shown && pages.length >= wanted) {
+        show(wanted - 1);
+        shown = true;
+      } else if (shown) {
+        updateCounter();
+      }
+    }
+    finished = true;
+    if (!pages.length) {
+      empty.style.display = "block";
+      return;
+    }
+    if (!shown) show(pages.length - 1);
+    updateCounter();
+  }
+
+  stage.addEventListener("wheel", e => {
+    e.preventDefault();
+    zoomAt(scale * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+  }, { passive: false });
+
+  stage.addEventListener("pointerdown", e => {
+    stage.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      startX = e.clientX;
+      startY = e.clientY;
+      moved = false;
+      pinched = false;
+    }
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      startDistance = Math.hypot(a.x - b.x, a.y - b.y);
+      startScale = scale;
+      pinched = true;
+      moved = true;
+    }
+  });
+
+  stage.addEventListener("pointermove", e => {
+    const previous = pointers.get(e.pointerId);
+    if (!previous) return;
+    const point = { x: e.clientX, y: e.clientY };
+
+    if (pointers.size === 2) {
+      pointers.set(e.pointerId, point);
+      const [a, b] = [...pointers.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      zoomAt(startScale * distance / startDistance, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      return;
+    }
+
+    if (Math.hypot(point.x - startX, point.y - startY) > 8) moved = true;
+    if (scale > 1) {
+      offsetX += point.x - previous.x;
+      offsetY += point.y - previous.y;
+      applyTransform();
+    }
+    pointers.set(e.pointerId, point);
+  });
+
+  stage.addEventListener("pointerup", e => {
+    if (!pointers.has(e.pointerId)) return;
+    const wasSingle = pointers.size === 1;
+    pointers.delete(e.pointerId);
+    if (!wasSingle || pinched || scale !== 1) return;
+
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (e.pointerType !== "mouse" && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) next(); else prev();
+      return;
+    }
+    if (!moved) {
+      if (e.clientX < window.innerWidth * 0.35) prev(); else next();
+    }
+  });
+
+  stage.addEventListener("pointercancel", e => {
+    pointers.delete(e.pointerId);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") {
+      e.preventDefault();
+      next();
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
+      e.preventDefault();
+      prev();
+    } else if (e.key === "Home") {
+      show(0);
+    } else if (e.key === "End") {
+      show(pages.length - 1);
+    }
+  });
+
+  window.addEventListener("hashchange", () => {
+    const n = parseInt(location.hash.slice(1), 10);
+    if (n >= 1 && n <= pages.length && n - 1 !== current) show(n - 1);
+  });
+
+  window.addEventListener("resize", applyTransform);
+
+  init();
+</script>
+</body>
+</html>
